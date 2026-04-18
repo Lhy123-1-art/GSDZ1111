@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>故事锻造坊 - 个性化故事生成器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f0e17;--surface:#1a1a2e;--card:#232340;--accent:#ff6e6c;--accent2:#7f5af0;--text:#fffffe;--muted:#94a1b2;--border:#2e2e4a;--gold:#ffc857;--green:#2cb674}
+body{background:var(--bg);color:var(--text);font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;min-height:100vh;overflow-x:hidden}
+.particles{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;animation:floatUp linear infinite;opacity:0}
+@keyframes floatUp{0%{transform:translateY(100vh) scale(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-10vh) scale(1);opacity:0}}
+.container{max-width:1100px;margin:0 auto;padding:20px;position:relative;z-index:1}
+header{text-align:center;padding:30px 0 20px}
+header h1{font-size:2.4em;background:linear-gradient(135deg,var(--accent),var(--gold),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px}
+header p{color:var(--muted);font-size:1.05em}
+.config-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;margin-bottom:24px}
+.config-panel h2{font-size:1.3em;margin-bottom:18px;color:var(--gold);display:flex;align-items:center;gap:8px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:20px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:.9em;color:var(--muted);font-weight:500}
+.form-group input,.form-group select{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:.95em;outline:none;transition:border-color .3s}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent2)}
+.form-group select option{background:var(--card);color:var(--text)}
+.hobby-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.hobby-tag{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:.85em;cursor:pointer;transition:all .3s;user-select:none}
+.hobby-tag:hover{border-color:var(--accent2)}
+.hobby-tag.active{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+.btn{padding:12px 28px;border:none;border-radius:10px;font-size:1em;font-weight:600;cursor:pointer;transition:all .3s;display:flex;align-items:center;gap:6px}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 15px rgba(127,90,240,.3)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(127,90,240,.5)}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--accent2)}
+.btn-export{background:linear-gradient(135deg,var(--green),#1a936f);color:#fff;box-shadow:0 4px 15px rgba(44,182,116,.3)}
+.btn-export:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(44,182,116,.5)}
+.story-area{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;min-height:200px;margin-bottom:24px;display:none}
+.story-area.visible{display:block}
+.story-title{font-size:1.6em;color:var(--gold);margin-bottom:6px;text-align:center}
+.story-meta{text-align:center;color:var(--muted);font-size:.85em;margin-bottom:18px}
+.story-content{font-size:1.05em;line-height:2;color:var(--text);white-space:pre-wrap}
+.story-content .highlight{color:var(--accent);font-weight:600}
+.story-actions{display:flex;justify-content:center;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.typing-cursor{display:inline-block;width:2px;height:1.1em;background:var(--accent);animation:blink .8s infinite;vertical-align:text-bottom;margin-left:2px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.stats{display:flex;justify-content:center;gap:24px;margin-top:12px;flex-wrap:wrap}
+.stat-item{background:var(--card);border-radius:10px;padding:10px 20px;text-align:center;min-width:100px}
+.stat-item .num{font-size:1.4em;font-weight:700;color:var(--gold)}
+.stat-item .lbl{font-size:.8em;color:var(--muted);margin-top:2px}
+.history-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px}
+.history-panel h2{font-size:1.2em;margin-bottom:14px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.history-list{display:flex;flex-direction:column;gap:10px;max-height:400px;overflow-y:auto}
+.history-item{background:var(--card);border-radius:10px;padding:14px;cursor:pointer;transition:all .3s;border:1px solid transparent}
+.history-item:hover{border-color:var(--accent2)}
+.history-item .h-title{font-weight:600;color:var(--gold);margin-bottom:4px}
+.history-item .h-info{font-size:.8em;color:var(--muted)}
+.empty-history{text-align:center;color:var(--muted);padding:30px;font-size:.95em}
+.custom-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;margin-bottom:24px}
+.custom-panel h2{font-size:1.3em;margin-bottom:18px;color:var(--gold);display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.custom-panel h2 .arrow{transition:transform .3s;font-size:.7em}
+.custom-panel h2 .arrow.open{transform:rotate(90deg)}
+.custom-body{display:none}
+.custom-body.open{display:block}
+.custom-section{margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--border)}
+.custom-section:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.custom-section h3{font-size:1.05em;color:var(--accent2);margin-bottom:10px}
+.custom-section p.desc{font-size:.82em;color:var(--muted);margin-bottom:10px;line-height:1.5}
+.custom-input-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.custom-input-row input,.custom-input-row textarea,.custom-input-row select{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:.9em;outline:none;transition:border-color .3s;flex:1;min-width:120px}
+.custom-input-row textarea{min-height:60px;resize:vertical;line-height:1.5}
+.custom-input-row input:focus,.custom-input-row textarea:focus{border-color:var(--accent2)}
+.btn-sm{padding:6px 14px;border:none;border-radius:6px;font-size:.82em;cursor:pointer;font-weight:600;transition:all .3s}
+.btn-add{background:var(--accent2);color:#fff}
+.btn-add:hover{opacity:.85}
+.btn-del{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:3px 10px;font-size:.75em}
+.btn-del:hover{background:var(--accent);color:#fff}
+.custom-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.custom-list-item{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:8px;padding:8px 12px;font-size:.88em}
+.custom-list-item .item-text{flex:1;color:var(--text);word-break:break-all}
+.custom-list-item .item-label{color:var(--muted);font-size:.78em;margin-right:4px}
+.custom-tags{display:flex;flex-wrap:wrap;gap:6px}
+.custom-tag{background:var(--card);border:1px solid var(--accent2);border-radius:20px;padding:4px 12px;font-size:.82em;color:var(--accent2);display:flex;align-items:center;gap:6px}
+.custom-tag .del-x{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9em}
+.custom-tag .del-x:hover{color:#fff;background:var(--accent);border-radius:50%}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr}header h1{font-size:1.8em}.btn-row{flex-direction:column}.btn{width:100%;justify-content:center}.custom-input-row{flex-direction:column}.custom-input-row input,.custom-input-row textarea,.custom-input-row select{min-width:auto}}
+</style>
+</head>
+<body>
+<div class="particles" id="particles"></div>
+<div class="container">
+  <header>
+    <h1>故事锻造坊</h1>
+    <p>为你量身打造的个性化故事，每一次都是独一无二的冒险</p>
+  </header>
+  <section class="config-panel">
+    <h2>&#x2728; 个性化配置</h2>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>你的名字</label>
+        <input type="text" id="userName" placeholder="输入你的名字" maxlength="20">
+      </div>
+      <div class="form-group">
+        <label>你的年龄</label>
+        <input type="number" id="userAge" placeholder="输入你的年龄" min="5" max="120" value="25">
+      </div>
+      <div class="form-group">
+        <label>性格特点</label>
+        <select id="userPersonality">
+          <option value="brave">勇敢无畏</option>
+          <option value="wise">睿智沉稳</option>
+          <option value="cheerful">乐观开朗</option>
+          <option value="gentle">温柔体贴</option>
+          <option value="rebellious">叛逆不羁</option>
+          <option value="curious">好奇探索</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>故事类型</label>
+        <select id="storyType">
+          <option value="adventure">冒险之旅</option>
+          <option value="fantasy">奇幻史诗</option>
+          <option value="scifi">科幻未来</option>
+          <option value="mystery">悬疑推理</option>
+          <option value="romance">浪漫情缘</option>
+          <option value="comedy">欢乐喜剧</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>故事长度</label>
+        <select id="storyLength">
+          <option value="short">短篇故事</option>
+          <option value="medium" selected>中篇故事</option>
+          <option value="long">长篇故事</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>兴趣爱好（可多选）</label>
+      <div class="hobby-tags" id="hobbyTags"></div>
+    </div>
+    <div class="btn-row" style="margin-top:20px">
+      <button class="btn btn-primary" onclick="generateStory()">&#x1F3AF; 生成故事</button>
+      <button class="btn btn-secondary" onclick="randomConfig()">&#x1F3B2; 随机配置</button>
+    </div>
+  </section>
+  <section class="custom-panel">
+    <h2 onclick="toggleCustomPanel()">&#x1F58C; 个人档案 <span class="arrow" id="customArrow">&#x25B6;</span></h2>
+    <div class="custom-body" id="customBody">
+      <p class="desc" style="margin-bottom:12px;line-height:1.6">用你自己的话描述自己，内容会融入故事中。可以写家乡、宠物、梦想、口头禅、难忘的经历……任何你想出现在故事里的东西。</p>
+      <textarea id="userProfile" placeholder="例如：我来自成都，养了一只叫小橘的猫。我的梦想是环游世界，最难忘的经历是在西藏看星空。我的口头禅是"稳住，我们能赢"。" style="width:100%;min-height:120px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;color:var(--text);font-size:.95em;line-height:1.6;outline:none;resize:vertical;font-family:inherit" onfocus="this.style.borderColor='var(--accent2)'" onblur="this.style.borderColor='var(--border)';saveProfile()"></textarea>
+    </div>
+  </section>
+  <section class="story-area" id="storyArea">
+    <h2 class="story-title" id="storyTitle"></h2>
+    <div class="story-meta" id="storyMeta"></div>
+    <div class="story-content" id="storyContent"></div>
+    <div class="story-actions">
+      <button class="btn btn-secondary" onclick="copyStory()">&#x1F4CB; 复制</button>
+      <button class="btn btn-export" onclick="exportPDF()">&#x1F4C4; 导出PDF</button>
+      <button class="btn btn-secondary" onclick="generateStory()">&#x1F504; 换一个</button>
+    </div>
+    <div class="stats" id="storyStats"></div>
+  </section>
+  <section class="history-panel">
+    <h2>&#x1F4DA; 历史记录 <button class="btn-sm btn-del" onclick="clearHistory()" style="margin-left:auto;font-size:.75em;padding:3px 10px">&#x1F5D1; 清空</button></h2>
+    <div class="history-list" id="historyList">
+      <div class="empty-history">还没有生成过故事，快来试试吧！</div>
+    </div>
+  </section>
+</div>
+<script>
+// ====== Utility ======
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function shuffle(arr){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function eH(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function fillTemplate(tpl,vars){return tpl.replace(/\{(\w+)\}/g,function(m,k){return vars[k]!==undefined?vars[k]:m})}
+
+// ====== Hobby Tags ======
+var HOBBIES=["tech","music","sports","art","cooking","reading","travel","gaming","film","nature"];
+var HOBBY_NAMES={tech:"编程科技",music:"音乐",sports:"运动健身",art:"绘画艺术",cooking:"烹饪美食",reading:"阅读写作",travel:"旅行探险",gaming:"游戏",film:"电影",nature:"自然园艺"};
+var selectedHobbies=[];
+
+// ====== Custom Content System (localStorage) - must init before hobby tags ======
+var PROFILE_KEY = "storyForge_profile";
+
+function loadProfile() {
+  try { return localStorage.getItem(PROFILE_KEY) || ""; } catch(e) { return ""; }
+}
+
+function saveProfile() {
+  try { localStorage.setItem(PROFILE_KEY, document.getElementById("userProfile").value); } catch(e) {}
+}
+
+// ====== Hobby Tags & Refresh ======
+function initHobbyTags(){
+  // Load profile into textarea
+  var ta = document.getElementById("userProfile");
+  if (ta) ta.value = loadProfile();
+  refreshHobbyTags();
+}
+initHobbyTags();
+
+// ====== Personality Actions ======
+var PA={
+  brave:["毫不犹豫地冲了上去","眼中闪烁着坚定的光芒","挺身而出挡在众人面前","咬紧牙关，绝不后退一步","以无畏的姿态迎面而上"],
+  wise:["冷静地分析着局势","推了推眼镜，若有所思","沉思片刻后做出了判断","用智慧化解了眼前的困局","胸有成竹地提出了方案"],
+  cheerful:["乐观地笑了起来","拍了拍肩膀说没关系","用幽默化解了尴尬的气氛","积极地鼓励身边的伙伴","笑着说这都不算事儿"],
+  gentle:["轻声安慰着身边的人","温柔地伸出了援手","以耐心和善意感化了对方","细心地照料着受伤的伙伴","用温暖的话语驱散了阴霾"],
+  rebellious:["不以为然地翻了个白眼","偏不按常理出牌","用打破规则的方式解决了问题","冷笑一声，另辟蹊径","用不羁的态度挑战权威"],
+  curious:["好奇地凑上前去查看","提出了一个关键的问题","仔细观察着每一个细节","追根究底地探查真相","用探索精神发现了隐藏的线索"]
+};
+
+// ====== Hobby Scenes ======
+var HS={
+  tech:[
+    "电脑屏幕上跳动着密密麻麻的代码，就像一片数字的海洋。键盘的敲击声如同雨滴落在屋檐上，连绵不绝",
+    "电路板上的LED灯忽明忽暗，仿佛在诉说着某种神秘的密码。指尖在触控板上滑动，调出了隐藏的数据面板",
+    "服务器机房的嗡鸣声充斥着整个空间，蓝色的指示灯如星辰般排列。在数据洪流中，一个异常信号引起了注意"
+  ],
+  music:[
+    "悠扬的旋律在空气中回荡，音符如精灵般跳跃。那熟悉的和弦勾起了深处的记忆，仿佛时光倒流",
+    "吉他弦上流淌出的即兴旋律，带着某种不可名状的力量。周围的空气似乎都在随着节拍微微颤动",
+    "钢琴键被轻轻按下，一个低沉而温柔的音符在房间里弥散开来。音乐是世界上最通用的语言，此刻它诉说着无法言说的情感"
+  ],
+  sports:[
+    "汗水顺着脸颊滑落，呼吸变得急促而有力。肌肉的酸痛反而让人感到活着的力量，每一步都踏在节奏上",
+    "球在空中划出一道完美的弧线，所有人屏住呼吸。时间仿佛慢了下来，只剩下那个旋转的球和跳动的脉搏",
+    "跑道上的每一步都是与自己的对话。风从耳边呼啸而过，世界变得简单而纯粹——只剩下前方和脚下的路"
+  ],
+  art:[
+    "画笔在画布上舞动，色彩交融出一幅超乎想象的画面。每一笔都带着灵魂的印记，画面仿佛有了自己的生命",
+    "调色板上的颜色如同夕阳下的花园，丰富而和谐。手中的画笔似乎有了自己的想法，在画布上自由地游走",
+    "雕塑的纹理在灯光下呈现出细腻的光泽，一件作品正在诞生。创作的过程就像对话——与材料、与自己、与未知"
+  ],
+  cooking:[
+    "厨房里弥漫着令人安心的香气，锅中的汤汁咕嘟作响。刀工精准地将食材切成均匀的小块，每一下都干净利落",
+    "烤箱里传来的焦香让人忍不住凑近。面粉撒在案板上，像一片微缩的雪原，双手在其中揉捏出柔软的面团",
+    "火焰在灶台上升腾，食材在锅中翻滚发出悦耳的声响。烹饪是一种魔法，将平凡的食材变成令人惊叹的美味"
+  ],
+  reading:[
+    "翻开泛黄的书页，油墨的香气扑面而来。文字构建的世界比现实更加辽阔，每一行都通往未知的远方",
+    "书架上的书籍整齐排列，如同等待检阅的军队。指尖滑过书脊，抽出一本，翻开的一瞬间便坠入了另一个世界",
+    "图书馆的角落里阳光正好，翻开的书页在光线中泛着金色。故事里的人物仿佛从纸面上走出来，站在面前"
+  ],
+  travel:[
+    "远方的地平线在晨光中渐渐清晰，未知的道路延伸向看不见的尽头。背包里装着必需品，心中装着冒险的渴望",
+    "古老的街道上铺着不规则的石板，每一步都踩在千年的历史之上。远处的钟楼传来悠远的回响，时间在这里仿佛流淌得格外缓慢",
+    "山顶的风带着松脂的清香，眼前是连绵起伏的山脉和如丝带般蜿蜒的河流。世界如此辽阔，而脚下的路才刚刚开始"
+  ],
+  gaming:[
+    "屏幕上的角色灵活地闪避着攻击，手柄在手中微微震动。虚拟与现实在这一刻交织，肾上腺素飙升",
+    "游戏世界里的夕阳美得令人窒息，像素构成的天空比真实的更加绚烂。在这里，一切都是可能的",
+    "副本的大门缓缓打开，队友们默契地站好阵型。这一刻不是一个人在战斗，信任与配合是通关的钥匙"
+  ],
+  film:[
+    "放映厅的灯光渐暗，大银幕亮起的那一刻，整个世界都安静了。光影交织中，另一个人生正在展开",
+    "镜头缓缓推近，特写下每一个微表情都藏着千言万语。电影是时间的艺术，每一帧都值得细细品味",
+    "导演剪辑版里多出的五分钟，改变了整个故事的含义。好的电影从来不止一个层面，就像生活本身"
+  ],
+  nature:[
+    "晨露挂在蛛网上，折射出七彩的光芒。林间的鸟鸣此起彼伏，像一场自然的交响乐。脚下是松软的落叶，空气清新得让人想深呼吸",
+    "花园里的玫瑰正盛，花瓣上还留着昨夜的雨滴。泥土的气息让人安心，双手插入松软的土壤，感受着大地的温度",
+    "溪水在石头间跳跃，发出清脆的声响。阳光透过树叶洒下斑驳的光影，这里没有喧嚣，只有风吹过树梢的沙沙声"
+  ]
+};
+
+// ====== Story Templates ======
+var S={
+adventure:{
+titles:["{name}的冒险征途","{name}：未知之路","{name}与失落的秘境"],
+openings:[
+"这一天，阳光透过薄雾洒在{routine}的身上。{name}站在窗前，望着远方连绵的山脉，内心深处有一个声音在呼唤——是时候出发了。{paction}，{name}收拾好行囊，迈出了改变命运的第一步。没有人知道前方等待着什么，但{heshe}的眼神中满是坚定。",
+"命运的齿轮总是在不经意间开始转动。{name}原本只是过着{routine}的生活，直到那封没有署名的信出现在门缝下。信上只有一行字：\u201C如果你想知道真相，就来旧灯塔。\u201D{paction}，{name}决定赴约。",
+"清晨的雾气还未散去，{name}已经在路上了。{routine}的日子让{heshe}渴望一点不一样的东西，而今天，{heshe}决定不再等待。远方的天际线上，一抹奇异的光芒正在闪烁，仿佛在向{heshe}招手。{paction}，{name}向着光芒的方向出发了。"
+],
+developments:[
+"旅途的第一站是一片古老的森林。{hscene}树木高耸入云，阳光只能从缝隙中洒下斑驳的光点。{name}小心翼翼地穿行其间，脚下是厚厚的落叶和苔藓。突然，一阵窸窣声从不远处传来，{paction}，{heshe}发现了一条被藤蔓掩盖的古老小径。",
+"在山谷的一处驿站，{name}遇到了一位神秘的旅者。旅者自称是来自远方的行脚商人，但{heshe}的眼神中藏着不为人知的秘密。\u201C你要找的东西，\u201D旅者压低声音说，\u201C在迷雾峡谷的尽头。\u201D说完便消失在人群中，仿佛从未出现过。",
+"前方是一条湍急的河流，河面上只有一座摇摇欲坠的吊桥。木板在风中嘎吱作响，似乎随时都可能断裂。{name}深吸一口气，{paction}，踏上了吊桥。每一步都让桥梁剧烈晃动，但{heshe}的脚步始终没有停下。",
+"山洞的入口被青苔和藤蔓覆盖，一股清凉的气息从洞口涌出。{name}点燃了火把，小心翼翼地走了进去。洞壁上刻满了古老的壁画，描绘着一个失落的文明。在壁画的最深处，{name}发现了一行文字：\u201C勇者方可通行。\u201D",
+"夜幕降临，{name}在一棵巨大的老树下扎营。篝火的光芒驱散了周围的黑暗，却驱不散心中的疑惑。为什么自己会被选中？那个声音到底来自何方？就在这时，天空中划过一道流星，照亮了远处一座古老的城堡轮廓。{paction}，{name}决定明天一早就前往那里。",
+"穿越了一片荒芜的沙漠后，{name}终于看到了绿洲。清澈的泉水从岩石间涌出，周围是翠绿的棕榈树。{hscene}在绿洲旁休息的时候，{name}注意到水面上倒映出了一个奇怪的符号——与自己手中那封信上的标记一模一样。",
+"一座废弃的小镇出现在道路尽头。残破的建筑在夕阳下投射出长长的阴影，空气中弥漫着一种诡异的宁静。{name}推开了一扇半掩的门，屋内的陈设完好如初，仿佛主人只是刚刚离开。桌上摊开一本日记，最后一页写着：\u201C它来了。锁上门。别回头。\u201D"
+],
+climaxes:[
+"终于来到了传说中迷雾峡谷的尽头。眼前是一座悬浮在深渊之上的古老神殿，唯一的通道是一根细如丝线的光桥。{name}深吸一口气，{paction}，踏上了光桥。脚下的深渊仿佛在注视着{heshe}，每一步都需要极大的勇气。就在{heshe}即将到达的时候，光桥开始剧烈颤动——时间不多了！",
+"当{name}推开城堡大门的那一刻，整个世界仿佛静止了。大厅中央悬浮着一颗散发幽蓝光芒的水晶，而守卫在水晶旁的，是一头浑身覆盖着金色鳞片的巨龙。巨龙缓缓睁开了眼睛，用低沉如雷的声音说道：\u201C又一个前来挑战的凡人。\u201D{paction}，{name}毫无畏惧地迎上了巨龙的目光。",
+"在神殿的最深处，{name}终于找到了那个等待已久的答案。但真相比想象中更加沉重——{heshe}之所以被选中，是因为{heshe}的血脉中流淌着古老守护者的力量。封印正在崩裂，唯有{heshe}才能阻止灾难的降临。{paction}，{name}将双手按在了祭坛上，一股磅礴的力量从体内奔涌而出。",
+"所有的线索都指向了这个时刻。当{name}将三块碎片拼合在一起时，整座遗迹开始轰鸣。地面裂开，一道光柱冲天而起。在光柱的中心，一个模糊的身影若隐若现。\u201C你终于来了，\u201D那个声音说，\u201C我已经等了你一千年。\u201D{name}咬紧牙关，{paction}，向着光芒走去。"
+],
+endings:[
+"当尘埃落定，{name}站在了破晓的山巅。金色的朝阳洒在{heshe}疲惫但满足的脸上。这段冒险改变了{heshe}——不再是那个{routine}的人，而是一个真正的冒险者。远方还有无数未知的道路在等待，而{name}知道，无论前方有什么，{heshe}都准备好了。",
+"回到熟悉的小镇时，一切看起来和离开时一样——又似乎什么都不一样了。{name}变了，世界在{heshe}眼中变得更加广阔和深邃。那封信早已不知去向，但{heshe}心中清楚，这只是故事的开始。下一个冒险，或许就在明天。",
+"夕阳将天空染成了瑰丽的橙红色，{name}坐在老码头的栈桥上，双脚悬在水面之上。冒险结束了，但生活还在继续。{hscene}{heshe}望着远方，嘴角浮现一抹微笑。那些旅途中遇到的人，经历的事，都将成为内心最珍贵的宝藏。"
+]
+},
+fantasy:{
+titles:["{name}与魔法纪元","{name}：命运之轮","{name}的奇幻传说"],
+openings:[
+"当最后一缕星光坠入大地，古老的预言开始应验。{name}从梦中惊醒，手背上浮现出一个从未见过的符文，散发着微弱的光芒。{routine}的生活在那一刻被彻底打破——{heshe}是被选中的那个人。{paction}，{name}推开了家门，迈向了魔法的世界。",
+"在{routine}的日子里，{name}从未想过自己与魔法有任何关联。直到那个深秋的黄昏，一只浑身雪白的猫头鹰落在窗台上，嘴里叼着一封用火漆封住的信。信上写着：\u201C你被录取了。\u201D{paction}，{name}打开了那扇通往未知世界的大门。",
+"古老的魔法钟在千年后再次敲响，整片大陆都感受到了那震颤。{name}是唯一听到了钟声真正含义的人——那不是警告，而是召唤。{paction}，{heshe}告别了{routine}的一切，踏上了寻找魔法之源的旅途。"
+],
+developments:[
+"魔法学院的大门在{name}面前缓缓打开，眼前的景象令{heshe}目瞪口呆。悬浮的走廊、自动翻页的书籍、到处游走的魔法生物。{hscene}一位白发苍苍的老者走上前来：\u201C欢迎回家，孩子。\u201D{name}这才意识到，自己并非偶然来到这里的。",
+"第一堂魔法课上，{name}意外地释放出了一道远超预期的魔法光辉。整个教室都被金色的光芒笼罩，同学们惊讶地退后了几步。老师却露出了意味深长的微笑：\u201C果然和预言中说的一样。\u201D{paction}，{name}开始意识到自己体内蕴藏的力量远比想象中强大。",
+"在学院的禁书区，{name}发现了一本没有名字的古书。翻开扉页，上面的文字竟然在自行书写，仿佛有一只无形的手在引导。书中记载着一个被遗忘的古老魔法——只有拥有特殊符文的人才能驾驭。{hscene}，{name}感到手背上的符文在灼热地跳动。",
+"月圆之夜，{name}独自来到了学院后山的魔法泉水旁。泉水倒映出的不是{heshe}的面容，而是另一个世界的景象：战火纷飞的城市、哭泣的精灵、崩塌的魔法塔。{paction}，{name}伸出手触碰了水面，一股强大的力量将{heshe}拽入了倒影之中。",
+"在异世界的荒原上，{name}遇到了一群被迫流亡的精灵。他们的家园被黑暗领主占领，古老的魔法屏障正在一点点被侵蚀。精灵长老用颤抖的手递给{name}一枚破碎的水晶：\u201C只有你能修复它。\u201D{hscene}，{name}感到肩上的责任无比沉重。",
+"穿越魔法森林时，{name}遭遇了黑暗生物的伏击。阴影从四面八方涌来，带着刺骨的寒意。{paction}，{name}本能地释放了防护魔法，却惊讶地发现那道屏障比任何高级法师的都要坚固。黑暗生物被击退了，但{name}知道，更大的危险还在后面。",
+"在废弃的魔法塔中，{name}找到了一面能映照未来的镜子。镜中显示的景象令人不寒而栗：大陆被黑暗笼罩，所有的魔法之源都被抽干。但在最后的一帧画面中，{name}看到了自己站在光明与黑暗的交界线上。{paction}，{heshe}握紧了拳头——命运掌握在自己手中。"
+],
+climaxes:[
+"最终决战的时刻到来了。黑暗领主站在崩塌的天空之下，周身环绕着吞噬一切的黑雾。{name}站在光明的一方，手中的古老法杖散发着温暖的光辉。\u201C你以为光就能战胜暗吗？\u201D黑暗领主冷笑。{paction}，{name}将全部魔力注入法杖，一道比太阳更耀眼的光柱冲破了黑暗的笼罩。",
+"在魔法之源的核心，{name}面对着最艰难的抉择：要修复破碎的水晶，必须献出自己所有的魔法力量。没有了魔法，{heshe}将变回一个普通人。{paction}，{name}闭上了眼睛，将双手按在了水晶上。那一刻，所有的力量如河流般奔涌而出，水晶上的裂痕一道道愈合。",
+"千年前被封印的远古巨兽挣脱了束缚，大地在{heshe}的怒吼中震颤。{name}站在城墙上，看着那遮天蔽日的身影。所有的盟友都已倒下，只剩{heshe}一人还在坚持。{paction}，{name}将手背上的符文对准了巨兽，古老的文字散发出刺目的光芒——原来符文的真正用途，是通往远古守护者的钥匙。"
+],
+endings:[
+"魔法重新回到了这片土地，枯萎的森林重新生长，干涸的河流重新流淌。{name}站在学院最高的塔楼上，望着恢复生机的世界，心中涌起无限感慨。虽然失去了魔法力量，但{heshe}获得了一段比任何魔法都珍贵的经历。{hscene}，{name}微笑着踏上了回家的路。",
+"魔法纪元的新篇章已经翻开，而{name}的名字被铭刻在了历史的最顶端。{heshe}不再是那个{routine}的普通人，而是传奇的一部分。但在喧嚣的庆祝声中，{name}悄悄回到了那间小屋，翻开了那本无名的古书。新的一页正在自动书写——下一个冒险，已经在等着{heshe}了。",
+"世界恢复了和平，{name}选择留在魔法学院成为一名教师。{hscene}每当新生问起那段传奇往事，{heshe}总是笑着说：\u201C那不过是做了一件必须做的事而已。\u201D窗外的阳光正好，远处的山脉在薄雾中若隐若现。{name}知道，只要心中有光，魔法就永远不会消失。"
+]
+},
+scifi:{
+titles:["{name}：星际迷航","{name}与未来代码","{name}的量子之旅"],
+openings:[
+"公元2187年，人类已经将文明的触角延伸到了银河系的边缘。{name}从冷冻舱中醒来，冬眠了五十年的{heshe}发现世界已经面目全非。{paction}，{heshe}走出了休眠舱，迎接一个比自己想象中更加壮丽也更加危险的未来。",
+"警报声划破了太空站的寂静。{name}从睡眠中被惊醒，全息屏幕上闪烁着红色的警告：\u201C检测到未知能量信号，来源——银河系边缘。\u201D{routine}的太空生活被瞬间打破。{paction}，{name}登上了探索舰，向着未知的深空出发。",
+"量子计算机给出的结果令人震惊——在无数个平行宇宙中，只有这个宇宙的{name}收到了那条来自未来的信号。{paction}，{heshe}开始解码那串看似随机的数据流。当最后一位密码被破解时，全息投影中出现了一个令人难以置信的画面：未来的自己。"
+],
+developments:[
+"探索舰穿越了超空间通道，来到了一个从未被记录的星系。三颗恒星以不可能的轨道相互环绕，中间悬浮着一座由纯粹能量构成的巨型结构。{hscene}{name}小心翼翼地操控飞船靠近，传感器显示这座结构已经存在了超过十亿年。",
+"在空间站的实验室里，{name}发现了一种全新的物质形态——它既不是固态也不是液态，似乎同时存在于多个维度之中。更令人震惊的是，这种物质对意识有响应。当{name}专注于某个想法时，物质就会呈现出相应的形态。{paction}，{heshe}开始尝试与这种物质进行更深层的\u201C对话\u201D。",
+"航行到第三十天，飞船的人工智能助手突然发出了警告：\u201C检测到时间异常。当前区域的时空曲率与标准模型不符。\u201D{name}看向舷窗外，看到了不可能的景象——星辰在倒退。{paction}，{heshe}意识到自己进入了一个时间回旋区域。",
+"在一颗荒废的行星上，{name}发现了一座外星文明的遗迹。建筑的风格完全超出了人类的认知——没有直线，没有对称，一切都在流动和变化。{hscene}在遗迹的最深处，{name}找到了一块记录着星图的水晶，上面标注着一个被标记为\u201C起源\u201D的坐标。",
+"当{name}激活那块星图水晶时，一道光束从遗迹中射出，直指银河系的中心。紧接着，整个遗迹开始震动，墙壁上的符文亮起了幽蓝的光芒。一段意识直接传入了{name}的大脑——那不是语言，而是纯粹的思维。{paction}，{heshe}终于理解了外星文明留下的信息：宇宙正在走向终结。",
+"穿越量子隧道的瞬间，{name}的意识分裂成了无数个碎片，每一个都体验着不同的可能性。在某个维度中{heshe}是英雄，在另一个维度中是罪人，还有一个维度中{heshe}从未存在过。{hscene}当意识重新聚合时，{name}获得了一种前所未有的感知——跨维度的直觉。",
+"回到舰队基地后，{name}向联合政府汇报了发现，却得到了一个令人心寒的回应：\u201C所有信息已列为最高机密。\u201D{paction}，{name}意识到有些人在刻意隐瞒真相。{heshe}必须独自面对这个关乎全人类命运的抉择。"
+],
+climaxes:[
+"银河系中心的超大质量黑洞旁边，一座横跨光年的巨型装置正在运转。这就是外星文明所说的\u201C起源\u201D——一台能够重启宇宙的机器。但启动它需要牺牲一个意识完整的生命。{paction}，{name}站在操控台前，手指悬在启动键上方。未来的自己曾说过：\u201C你必须做出选择。\u201D",
+"当最后一道防火墙被攻破时，真相如洪水般涌来：联合政府的秘密项目正在抽取平行宇宙的能量来维持本宇宙的运转，而这正在导致其他宇宙的坍缩。{name}手握着能够关闭项目的密钥，但关闭它意味着本宇宙将失去能源供给。{paction}，{heshe}在全人类与多元宇宙之间做出了抉择。",
+"在维度裂缝的边缘，{name}面对着来自平行宇宙的自己。对方的眼中满是疲惫：\u201C我已经失败了一千次，每一次你都做出了同样的选择。\u201D{paction}，{name}明白了——这不是第一次，也不是最后一次。但{heshe}选择打破循环，用一种前所未有的方式缝合了维度的裂痕。"
+],
+endings:[
+"宇宙的重启程序已经启动，新的时空正在展开。{name}漂浮在星光的海洋中，感受着新旧交替的脉动。当{heshe}再次睁开眼时，已经回到了熟悉的太空站。一切看起来没有变化，但{name}知道——在别人看不见的地方，整个宇宙都因为{heshe}的选择而不同了。",
+"量子计算机的屏幕上，一行字缓缓显现：\u201C循环已终止。感谢你，{name}。\u201D{name}长长地吐了一口气，从椅子上站了起来。{hscene}窗外的星海依旧璀璨，但{name}知道，那些星星背后的世界已经永远改变了。{heshe}关掉了实验室的灯，走向黎明中的走廊。",
+"联合政府最终公布了一切真相。{name}被载入史册，成为了跨越维度的先驱者。但对于{name}自己来说，最珍贵的不是名声，而是那段穿越星海的旅程中遇见的每一个灵魂。{hscene}在远方的星际航线上，一艘以{name}命名的探索舰正在驶向更远的深空。"
+]
+},
+mystery:{
+titles:["{name}：暗夜追踪","{name}与消失的真相","{name}的推理笔记"],
+openings:[
+"雨夜，老城区的一栋公寓里发生了离奇的失踪案。住在这里的教授在密室中凭空消失，门窗紧锁，没有任何出口。{name}受命调查此案，{paction}，{heshe}走进了那间看似普通却暗藏玄机的房间。桌上的时钟停在了三点十五分，而墙上的一幅画似乎被人动过。",
+"一份匿名举报信打破了{routine}的平静。信中附有一张模糊的照片，拍摄于二十年前的老港口。照片上的某个人，与最近三起失踪案的嫌疑人体貌特征完全吻合。{name}将照片放大，注意到背景中一个不起眼的标志——那是早已倒闭的某家公司的徽章。{paction}，{heshe}决定从这家公司入手。",
+"连环案件的第四名受害者留下了唯一的线索——一段只有七秒的录音。{name}反复聆听了上百遍，终于在背景噪音中捕捉到了一个关键词：\u201C深渊\u201D。{paction}，{heshe}开始在城市中搜索与\u201C深渊\u201D相关的一切记录，却发现所有相关档案都被人为销毁了。"
+],
+developments:[
+"顺着线索，{name}来到了城市地下错综复杂的管道网络。{hscene}在一条废弃的排水道中，{heshe}发现了一扇隐藏的金属门。门上没有锁孔，只有一个数字键盘和一个标注着\u201C1947\u201D的褪色标签。{paction}，{name}开始推理这串数字的含义。",
+"在图书馆的旧报纸区，{name}翻找着三十年前的新闻。一份发黄的报纸上刊登着一则不起眼的讣告，但死者的名字与案件中发现的笔迹高度吻合。更引人注目的是，讣告下方有一条奇怪的启事：\u201C深渊俱乐部将于满月之夜举办特别活动。\u201D{paction}，{name}意识到这个俱乐部可能是关键。",
+"第四位受害者的日记中有一段被反复涂改的文字。{name}用紫外线灯照射，隐约显现出被覆盖的内容：\u201C他们不是在消失，是在被转移。地下室有入口。\u201D{hscene}，{name}对照了所有案发现场的建筑图纸，发现了一个惊人的共同点——每个地点的地下都存在未登记的空间。",
+"对嫌疑人的背景调查有了重大突破。此人曾在一家名为\u201C深渊\u201D的私人研究所工作，而该研究所的法人代表正是二十年前的失踪者之一。{paction}，{name}调取了研究所的实验记录，发现了一个令人毛骨悚然的项目代号：\u201C轮回\u201D。",
+"深夜潜入废弃研究所时，{name}在实验室中找到了一台仍在运转的服务器。屏幕上滚动着大量的数据流，其中夹杂着一些人的名字和坐标。{hscene}{name}将数据导出后分析，发现这些坐标正好对应了所有失踪案的地点。{paction}，{heshe}意识到这不是普通的失踪——这些人在被某种系统性地\u201C回收\u201D。",
+"通过对服务器数据的深度分析，{name}发现了一个隐藏的通讯频道。频道中的对话使用了一种自创的加密方式，但{heshe}凭借敏锐的直觉破解了部分内容：\u201C第五次轮回即将完成，所有棋子已就位。\u201D{paction}，{name}感到脊背发凉——这不仅仅是一个案件，而是一个精心策划的巨大阴谋。",
+"当{name}将所有线索拼凑在一起时，一幅骇人的图景浮现出来：一个组织在二十年间反复策划了多起失踪案，而每一次的受害者都指向同一个目标——某个在五十年前被封锁的地下设施。{hscene}，{name}决定亲自前往那个已经从所有地图上被抹去的地方。"
+],
+climaxes:[
+"地下设施的入口隐藏在一座废弃教堂的祭坛之下。当{name}沿着螺旋楼梯深入地底时，空气变得越来越寒冷。最底层的空间远比想象中巨大——一间间密封的房间排列在走廊两侧，每间房里都有人在沉睡。在房间的尽头，一个人影背对着{name}站在巨大的屏幕前。\u201C你终于来了，\u201D那人转过身，{name}倒吸一口凉气——那张脸与{heshe}一模一样。",
+"所有的证据都指向了{name}最信任的搭档。当{heshe}在搭档的办公室中找到那本\u201C轮回\u201D项目的核心手册时，门在身后关上了。\u201C我一直在等你发现这些，\u201D搭档的声音从黑暗中传来，\u201C因为你是最后一个棋子。\u201D{paction}，{name}必须在有限的时间内揭穿搭档的真面目，同时阻止\u201C轮回\u201D的最终阶段。",
+"当最后一块拼图归位，{name}终于明白了\u201C深渊\u201D的真正含义——它不是地名，而是一个人。一个在五十年前就被认定死亡的天才科学家，通过某种手段延续了自己的意识，一直在暗处操控着一切。{paction}，{name}启动了自毁程序，将那个疯狂的意识永远封印在了数字深渊之中。"
+],
+endings:[
+"案件终于水落石出。清晨的阳光穿过百叶窗，照在{name}办公桌上厚厚的卷宗上。{paction}，{heshe}合上了最后一份报告，长舒一口气。{hscene}窗外的城市开始了一天的喧嚣，没有人知道昨夜这里发生了怎样惊心动魄的故事。但对{name}来说，真相永远不会太迟。",
+"真相大白后，{name}选择了低调离开。{heshe}没有接受采访，没有出席表彰大会。在火车站的月台上，{heshe}看着远去的列车，思考着这个世界的光明与阴影。{hscene}，{name}翻开了新的笔记本——也许下一个谜题，已经在某个角落等着{heshe}了。",
+"所有的档案被封存，所有的当事人被保护。{name}坐在天台上，望着城市万家灯火。在这个看似平静的城市下面，还有多少秘密等待被揭开？{hscene}，{heshe}将一枚硬币抛向空中——正面继续，反面退休。硬币在空中翻转，而{name}已经在心中做出了决定。"
+]
+},
+romance:{
+titles:["{name}的心动时节","{name}：遇见你之后","{name}与缘分天书"],
+openings:[
+"那是一个普通的雨天，{name}在街角的咖啡店里避雨。窗外的雨帘模糊了整条街道，空气中弥漫着咖啡的香气和湿润的泥土味。就在这时，店门被推开了，一个浑身湿透的人走了进来，带着一阵清新的雨水气息。四目相对的瞬间，时间仿佛暂停了一秒。{paction}，{name}移开了目光，心跳却不由自主地加速了。",
+"缘分总喜欢在不经意间降临。{name}在{routine}的途中，捡到了一本被遗忘在长椅上的书。书的扉页上有一行娟秀的字迹：\u201C愿每一个翻开这本书的人都能遇见自己的光。\u201D{paction}，{name}决定找到这本书的主人。{heshe}不知道的是，这次寻找将改变{heshe}的一生。",
+"每年秋天，{name}都会来到这座小城参加{hobby_event}。今年有些不同——在石板路的拐角处，{heshe}撞上了一个人，手中的东西散落一地。道歉的声音温柔而慌张，当{name}抬起头时，看到了一双令人难忘的眼睛。{paction}，{heshe}说了句没关系，但那双眼睛已经刻进了心里。"
+],
+developments:[
+"几天后，{name}在同一家咖啡店又遇见了{ta}。这次{ta}主动打了招呼，笑容像初春的阳光一样温暖。两人聊起了各自的{hobby_ref}，竟然发现有许多共同话题。{hscene}窗外的雨已经停了，但谁也没有要走的意思。不知不觉，天色暗了下来，咖啡店要打烊了。",
+"通过社交媒体，{name}终于找到了书的主人。{ta}叫{crush_name}，是一位{crush_job}。当{name}把书还给{ta}时，{ta}惊喜得几乎说不出话来。\u201C这本书对我太重要了，\u201D{ta}的眼眶微红，\u201C谢谢你找到它。\u201D{paction}，{name}提出请{ta}喝杯咖啡作为答谢，{ta}欣然接受了。",
+"小城的日子因为有了{ta}而变得不同。他们一起逛老街、尝小吃、看日落。{hscene}在城外的向日葵田里，{ta}转头对{name}说：\u201C你知道吗，向日葵之所以追随太阳，是因为它相信光一定会来。\u201D那一刻，{name}觉得心里有什么东西在悄悄发芽。",
+"但美好的时光总是短暂的。{ta}接到了一个来自远方的工作邀请，犹豫着是否要离开。{name}看出了{ta}的心事，{paction}，{heshe}选择了尊重：\u201C你该去追你的梦。\u201D嘴上说着支持，心里却像被什么东西揪住了。{hscene}，那天晚上{name}一个人走在回家的路上，路灯把影子拉得很长。",
+"分别后的日子，{name}回到了{routine}的生活。但一切都变了——路上的行人会想起{ta}，下雨会想起{ta}，连空气里的味道都让{heshe}想起那段温暖的时光。{paction}，{name}开始给{ta}写信。一封，两封，三封……每一封都写满了想念，但每一封都没有寄出。",
+"就在{name}以为这段感情会无声无息地消散时，一封来自远方的信到了。{ta}的字迹依然温柔：\u201C这里的日落很美，但我更想念小城的向日葵和你。{hscene}如果你愿意，我回来了。\u201D{name}的手在颤抖，眼眶一热。{paction}，{heshe}拿起笔回了一封只有四个字的信：\u201C我愿意。\u201D",
+"{ta}回来了，站在当初相遇的那个街角。秋天的风卷着落叶从两人之间穿过。{name}站在原地，脚步像被钉住了一样。{paction}，最终是{ta}先迈出了一步，然后是另一步，直到两个人紧紧地拥抱在一起。路过的行人纷纷侧目，但他们已经顾不上那么多了。{hscene}，这一刻，世界只剩下彼此的心跳声。"
+],
+climaxes:[
+"然而命运又出了一道难题。{ta}的家人坚决反对这段感情，原因是一个延续了多年的家族误会。{name}独自坐在窗前，窗外的雨和最初相遇那天一样大。{paction}，{heshe}做出了一个决定——去找{ta}的家人，用真心化解这道横亘在两人之间的墙。",
+"就在一切看似即将圆满的时候，{ta}突然病倒了。医生说需要一种很难获取的治疗方式。{name}二话不说，{paction}，踏上了寻找治疗方法的旅程。{hscene}不管前方有多少困难，{heshe}都不会放弃——因为有些人的笑容，值得用整个世界去交换。",
+"误会的真相终于被揭开——一切的根源是一封从未寄出的信。当那封信被找到时，所有人都沉默了。{ta}的家人终于理解了这段感情的纯粹与珍贵。{paction}，{name}站在{ta}面前，握住了{ta}的手：\u201C从今以后，我不会再让任何误会把我们分开。\u201D"
+],
+endings:[
+"春天来了，万物复苏。{name}和{ta}在最初相遇的咖啡店里举办了一场小小的庆祝。{hscene}阳光透过落地窗洒在两人身上，温暖而明亮。{name}想，原来心动是这样的——像春天的风，来的时候不知不觉，却在心底开出了漫山遍野的花。",
+"多年以后，{name}偶尔还会翻出那本改变了{heshe}一生的书。扉页上那行字依然清晰：\u201C愿每一个翻开这本书的人都能遇见自己的光。\u201D{ta}从身后走过来，好奇地凑过来看。{paction}，{name}合上书，转身拥抱了{ta}——{heshe}已经遇见了自己的光。",
+"傍晚的公园里，{name}和{ta}并肩走在铺满落叶的小径上。{hscene}夕阳将两人的影子拉得很长，交织在一起。{ta}忽然停下脚步，从口袋里拿出了一个小盒子。{name}的眼眶瞬间湿润了。这一刻，没有华丽的台词，没有惊天动地的誓言，只有两颗心靠在一起的温度。这就够了。"
+]
+},
+comedy:{
+titles:["{name}的爆笑日常","{name}：翻车进行时","{name}的无敌好运"],
+openings:[
+"如果人生是一场游戏，那{name}一定是选了\u201C地狱难度\u201D还不自知的那种玩家。{routine}的一天从闹钟没响开始，到出门发现钥匙忘在里面结束，中间还夹着坐过站和踩水坑。{paction}，{name}安慰自己：\u201C没关系，至少明天不会更差了。\u201D——结果第二天确实更差了。",
+"说实话，{name}觉得自己是个还算正常的人——如果不算每天早上和闹钟的殊死搏斗、出门必踩左脚、以及永远在找手机的话。{routine}的生活平静如水，直到{heshe}决定做出一点改变。{paction}，{name}下载了一个号称能\u201C改变人生\u201D的APP。然后人生真的改变了——以{heshe}完全没预料到的方式。",
+"有人天生锦鲤体质，有人天生踩雷体质，而{name}属于后者中的战斗机。{routine}的日子过得波澜不惊，直到{heshe}在超市抽奖中了一等奖——一个为期一周的\u201C豪华\u201D旅行。{paction}，{name}高高兴兴地出发了，殊不知这趟旅行的剧本是灾难片。"
+],
+developments:[
+"旅行的第一站就出了状况。{name}到达酒店后发现预订信息出了问题，房间被分给了一个同名同姓的陌生人。而这个陌生人居然是一位小有名气的网红。\u201C你是{name}？我也是！\u201D对方兴奋地握住了{heshe}的手。{paction}，两人面面相觑，然后决定将错就错——反正免费的豪华套房谁不想住呢？",
+"入住酒店后，{name}在电梯里遇到了一个抱着猫的人。猫从主人怀里跳出来直接扑到了{name}脸上。在一阵混乱中，电梯门开了，{name}抱着猫跌了出去，猫的主人追了出来，三个人在走廊上演了一出\u201C猫追人追猫\u201D的闹剧。{hscene}最后猫淡定地坐在行李车上舔爪子，三个狼狈的人类在旁边大眼瞪小眼。",
+"第二天早上，{name}自信满满地导航去景点，结果带着全车人开到了一个养鸡场。\u201C这不可能是兵马俑！\u201D{heshe}看着满地跑的鸡，陷入了深深的自我怀疑。{paction}，同车的人已经开始在鸡群中拍照打卡了，还配文：\u201C不一样的兵马俑，不一样的体验。\u201D",
+"在养鸡场蹭了顿土鸡汤后，{name}终于来到了真正的景点。结果刚买好门票就下起了暴雨。所有人挤在售票处的屋檐下，场面堪比早高峰的地铁。{hscene}这时旁边有人幽幽地说：\u201C这雨来得真准时，跟我的前任一样准时消失。\u201D全场爆笑，连{name}都忘了自己淋湿的窘迫。",
+"雨停了，{name}逛到一个小摊前想买纪念品。砍价砍了半天，摊主终于松口：\u201C行行行，就按你说的价，我可亏大了。\u201D{name}得意地付了钱，走出三步后听到摊主在身后喊：\u201C哎等等！你还没拿东西！\u201D{paction}，{name}尴尬地回头取了东西，心里暗骂自己脑子进水了。",
+"晚上回到酒店，{name}决定洗个热水澡压压惊。结果浴室的花洒只能出冷水，吹风机一开就跳闸，冰箱里的饮料是过期的，连Wi-Fi密码都是错的。{paction}，{name}裹着浴巾坐在床边，对前台打了个电话：\u201C你们这个豪华酒店……是不是对\u2018豪华\u2019有什么误解？\u201D",
+"旅行的最后一天，{name}决定去体验当地特色——一次\u201C极限挑战\u201D。教练问{heshe}有没有经验，{name}自信地点头。{hscene}结果第一个环节就从独木桥上掉了下来，溅起的水花把岸上的教练都淋透了。教练看着{name}从水里爬起来，默默地在\u201C零基础\u201D那一栏打了个勾。"
+],
+climaxes:[
+"返程的路上，大巴抛锚在了前不着村后不着店的山路上。所有人下车等待救援。{name}试图活跃气氛，提议玩\u201C真心话大冒险\u201D。结果第一个问题就是问{heshe}的，{name}选择了真心话。问题：\u201C这次旅行你觉得最丢脸的事是什么？\u201D{name}张了张嘴——因为实在太多了，一时竟选不出来。",
+"就在大家无聊到要原地长蘑菇的时候，{name}发现手机居然还有一格信号。于是全车人围着{heshe}的手机看直播。结果{name}手一抖，把自己的糗事视频投屏了上去。{paction}，整个车厢瞬间沸腾了，所有人笑得前仰后合。{name}想找个地缝钻进去，但发现地缝也被堵了。",
+"终于等来了救援车，但上车后司机走错了方向，把大家拉到了隔壁城市。车上的人已经从崩溃变成了佛系，有人甚至开始享受这趟\u201C惊喜之旅\u201D。{name}看着窗外陌生的城市，{paction}，突然觉得——也许旅行的意义不在于目的地，而在于一路上那些哭笑不得的意外。"
+],
+endings:[
+"回到家后，{name}把旅行照片发到了朋友圈。没想到那些最尴尬的瞬间反而获得了最多的点赞和评论。{hscene}{name}看着满屏的\u201C哈哈哈哈\u201D，自己也忍不住笑了起来。也许人生就是这样的吧——当时觉得天要塌了，回头看看其实还挺有意思的。",
+"一周后，{name}收到了一封来自酒店的邮件：\u201C亲爱的VIP客人，感谢您选择我们酒店，为弥补您的不佳体验，我们诚挚邀请您再次入住。\u201D{name}看着邮件，嘴角抽搐了三秒，然后果断删除。{paction}，{heshe}对自己说：\u201C有些地方，去过一次就够了。就像有些错误，犯一次就够了。\u201D——虽然{name}知道自己下次还会犯。",
+"后来{name}再也没参加过任何抽奖。但是{routine}的日子似乎也不那么无聊了——毕竟有了那段旅行的故事，每次聚会{name}都是全场的焦点。{hscene}每当有人问起那次旅行，{name}总是笑着说：\u201C那是我人生中最贵的一堂课——教会了我一个道理：免费的东西，往往最贵。\u201D"
+]
+}
+};
+
+// ====== Panel Toggle ======
+function toggleCustomPanel() {
+  var body = document.getElementById("customBody");
+  var arrow = document.getElementById("customArrow");
+  body.classList.toggle("open");
+  arrow.classList.toggle("open");
+}
+
+// ====== Refresh Hobby Tags ======
+function refreshHobbyTags() {
+  var c = document.getElementById("hobbyTags");
+  if (!c) return;
+  c.innerHTML = "";
+  HOBBIES.forEach(function(h) {
+    var d = document.createElement("div");
+    d.className = "hobby-tag";
+    d.textContent = HOBBY_NAMES[h];
+    d.setAttribute("data-hobby", h);
+    d.onclick = function() {
+      var idx = selectedHobbies.indexOf(h);
+      if (idx >= 0) { selectedHobbies.splice(idx, 1); d.classList.remove("active"); }
+      else { selectedHobbies.push(h); d.classList.add("active"); }
+    };
+    if (selectedHobbies.indexOf(h) >= 0) d.classList.add("active");
+    c.appendChild(d);
+  });
+}
+
+// ====== Build Template Variables ======
+function buildVars(name, age, personality, hobbies, type) {
+  var hobby = hobbies.length > 0 ? hobbies[0] : "reading";
+  var hobbyRef = HOBBY_NAMES[hobby] || "阅读";
+  var hscene = "";
+  if (HS[hobby]) {
+    hscene = pick(HS[hobby]);
+  }
+  if (hobbies.length > 1) {
+    var h2 = hobbies[1];
+    if (HS[h2]) hscene += "\n\n" + pick(HS[h2]);
+  }
+
+  var heshe = "ta";
+  var paction = pick(PA[personality] || PA.curious);
+
+  var ageNum = parseInt(age) || 25;
+  var routine = "";
+  if (ageNum < 18) routine = "上学、做作业、和小伙伴们打闹";
+  else if (ageNum < 30) routine = "上班打卡、加班赶项目、偶尔和朋友聚餐";
+  else if (ageNum < 50) routine = "忙碌工作、照顾家庭、在生活的夹缝中寻找自我";
+  else routine = "含饴弄孙、回忆往事、在公园里下棋散步";
+
+  var hobby_event = "";
+  if (hobby === "music") hobby_event = "音乐节";
+  else if (hobby === "sports") hobby_event = "马拉松";
+  else if (hobby === "art") hobby_event = "艺术展";
+  else if (hobby === "tech") hobby_event = "科技大会";
+  else if (hobby === "cooking") hobby_event = "美食节";
+  else if (hobby === "reading") hobby_event = "书展";
+  else if (hobby === "travel") hobby_event = "旅行分享会";
+  else if (hobby === "gaming") hobby_event = "电竞比赛";
+  else if (hobby === "film") hobby_event = "电影节";
+  else if (hobby === "nature") hobby_event = "花展";
+  else hobby_event = "文化市集";
+
+  var crush_name = pick(["晓风","语嫣","子墨","诗涵","一帆","若曦","天宇","雨桐","晨曦","墨白"]);
+  var crush_job = pick(["插画师","建筑设计师","独立音乐人","纪录片导演","植物学家","调香师","古籍修复师","天文摄影师"]);
+
+  var mastermind_desc = pick(["一个看似温和却城府极深的中年人","一位表面慈祥实则心狠手辣的老者","一个永远带着微笑的神秘人物"]);
+
+  // Personality name for display
+  var personalityName = "";
+  var pNames = {brave:"勇敢无畏",wise:"睿智沉稳",cheerful:"乐观开朗",gentle:"温柔体贴",rebellious:"叛逆不羁",curious:"好奇探索"};
+  personalityName = pNames[personality] || "独特";
+
+  // All hobby names string
+  var hobbyNamesArr = [];
+  hobbies.forEach(function(h) {
+    hobbyNamesArr.push(HOBBY_NAMES[h] || h);
+  });
+  var hobbyNamesStr = hobbyNamesArr.join("、");
+
+  var vars = {
+    name: name, age: age, heshe: heshe, paction: paction, routine: routine,
+    hscene: hscene, hobby_ref: hobbyRef, hobby_event: hobby_event,
+    crush_name: crush_name, crush_job: crush_job, mastermind_desc: mastermind_desc,
+    ta: pick(["\u4ED6","\u5979"]),
+    personality_name: personalityName, hobby_names: hobbyNamesStr
+  };
+  // Read user profile
+  var profile = loadProfile();
+  vars.profile = profile;
+  return vars;
+}
+
+// ====== Generate Profile Paragraphs ======
+function genProfileParagraphs(name, vars) {
+  var profile = (vars.profile || "").trim();
+  var result = [];
+  var ageNum = parseInt(vars.age) || 25;
+  var ageDesc = "";
+  if (ageNum < 18) ageDesc = "正值青春年少的" + vars.age + "岁";
+  else if (ageNum < 30) ageDesc = "意气风发的" + vars.age + "岁";
+  else if (ageNum < 50) ageDesc = "沉稳内敛的" + vars.age + "岁";
+  else ageDesc = "阅历丰富的" + vars.age + "岁";
+
+  var intro = name + "，" + ageDesc + "，性格" + vars.personality_name;
+  if (vars.hobby_names) intro += "，热爱" + vars.hobby_names;
+  intro += "。";
+  if (profile) intro += profile + "。";
+  intro += "这样一个人，即将踏上一段不平凡的旅程。";
+  result.push(intro);
+
+  // Mid-story profile paragraph
+  if (profile) {
+    var midTemplates = [
+      "此刻，" + name + "的脑海中浮现出许多画面——" + profile + "。这些记忆如同河流般交汇，最终汇聚成此刻脚下的路。",
+      profile + "——这些构成了" + name + "独一无二的底色。无论走到哪里，这份经历都会成为{heshe}最坚实的力量。",
+      name + "深吸一口气，想起了那些塑造了自己的过往。" + profile + "。正是这一切，让{heshe}成为了今天这个不轻易言弃的人。"
+    ];
+    result.push(fillTemplate(pick(midTemplates), vars));
+  }
+  return result;
+}
+
+// ====== Generate Personal Hobby Paragraph ======
+function genHobbyParagraph(name, hobbies, vars) {
+  if (hobbies.length === 0) return "";
+  var hobby = hobbies[0];
+  var hobbyName = HOBBY_NAMES[hobby] || "";
+
+  var paragraphs = [];
+  // Built-in hobby personality paragraphs
+  var hobbyParaMap = {
+    tech: [
+      name + "对科技有着与生俱来的直觉。在别人眼中冰冷的机器和代码，在" + name + "看来却是一个充满可能性的世界。每当遇到难题，{paction}，然后一头扎进技术的海洋中，这是{heshe}最自在的时刻。",
+      name + "的手机里装满了各种效率工具和极客APP。朋友们遇到技术问题第一个想到的就是{heshe}。而对" + name + "来说，解决技术难题带来的成就感，远胜过任何物质奖励。"
+    ],
+    music: [
+      "音乐是" + name + "灵魂的底色。无论是开心还是低落，只要戴上耳机，世界就会重新变得有节奏。{hscene}对" + name + "而言，每一段旋律都是一次与自己的对话。",
+      name + "的手机歌单比任何人的都要长。从古典到电子，从民谣到摇滚，{heshe}的品味横跨了所有风格。在" + name + "的世界里，没有什么是音乐治愈不了的。"
+    ],
+    sports: [
+      name + "相信身体的力量。每一次挥洒汗水都是对自我的超越，每一次突破极限都是一次重生。{hscene}运动不只是锻炼，更是" + name + "与自己对话的方式。",
+      "清晨的跑道、傍晚的球场上，总能看到" + name + "的身影。对{heshe}来说，运动带来的不仅是健康，更是一种生活态度——永远在奔跑，永远不轻言放弃。"
+    ],
+    art: [
+      name + "的眼中，世界比常人多了一层滤镜。色彩、构图、光影——这些在别人看来寻常的元素，在" + name + "笔下却能化为动人的作品。{hscene}艺术，是{heshe}表达内心世界的方式。",
+      "当" + name + "沉浸在创作中时，时间仿佛静止了。{hscene}画笔、刻刀或是数位板，任何工具在{heshe}手中都能成为通往美的桥梁。"
+    ],
+    cooking: [
+      name + "相信，食物是世界上最温暖的语言。厨房是{heshe}的领地，锅铲是{heshe}的画笔。{hscene}每一道菜都倾注了{heshe}的心意，品尝过的人都能感受到那份用心。",
+      "对" + name + "来说，烹饪不仅是填饱肚子，更是一种仪式感。{hscene}从选材到摆盘，每一步都一丝不苟，因为{heshe}深知，好的食物能治愈一切。"
+    ],
+    reading: [
+      name + "是一个永远在书中旅行的人。{hscene}从科幻到历史，从哲学到小说，{heshe}在书页间穿越时空、体验不同的人生。书籍是{heshe}最忠实的伙伴。",
+      "如果有人问" + name + "最想去哪里，答案一定是——下一本书。{hscene}对{heshe}来说，阅读不仅是获取知识，更是一种与伟大灵魂对话的方式。"
+    ],
+    travel: [
+      name + "的脚步从未停歇。{hscene}世界那么大，{heshe}想去亲眼看看每一处风景。在旅途中，" + name + "总能发现别人忽略的细节——街角的老店、山间的小路、日落时的海面。",
+      "对" + name + "而言，旅行不是逃避，而是寻找。{hscene}相信，每一段旅程都会在心中留下不可磨灭的印记，让人变得更加丰富和开阔。"
+    ],
+    gaming: [
+      name + "在虚拟世界中同样所向披靡。{hscene}无论是策略、冒险还是竞技，{heshe}总能凭借敏锐的直觉和冷静的判断力脱颖而出。游戏教会了{heshe}一件事——永远不要放弃，总有翻盘的机会。",
+      "对" + name + "来说，游戏不仅仅是娱乐。{hscene}在游戏中结识了来自世界各地的伙伴，经历了无数难忘的冒险。{hscene}相信，虚拟世界的友情同样真实。"
+    ],
+    film: [
+      name + "是一个真正的影迷。{hscene}在光影之间，{heshe}看到了生活的无数种可能。每一部好电影都像一面镜子，映照出内心深处那些难以言说的情感。",
+      "对" + name + "来说，电影院就是第二个家。{hscene}能在同一部电影里发现不同的层次，每一次重看都有新的领悟。好的故事，值得被反复品味。"
+    ],
+    nature: [
+      name + "与自然有着一种天然的亲近。{hscene}花草树木、鸟兽虫鱼，在{heshe}眼中都是生命的奇迹。每当心烦意乱，{heshe}就会走向自然，在那里找到内心的平静。",
+      "对" + name + "而言，最好的疗愈不在医院，而在花园和山林之间。{hscene}能叫出每一株花的名字，知道什么时候该播种，什么时候该收获。自然，教会了{heshe}耐心和敬畏。"
+    ]
+  };
+
+  if (hobbyParaMap[hobby] && hobbyParaMap[hobby].length > 0) {
+    paragraphs = hobbyParaMap[hobby];
+  }
+
+  if (paragraphs.length > 0) {
+    return fillTemplate(pick(paragraphs), vars);
+  }
+  return "";
+}
+
+
+// ====== Generate Story Text ======
+function generateStoryText(name, age, personality, hobbies, type, length) {
+  var t = S[type];
+  if (!t) return { title: "\u6545\u4E8B\u7C7B\u578B\u4E0D\u5B58\u5728", text: "" };
+  var vars = buildVars(name, age, personality, hobbies, type);
+  var parts = [];
+
+  var title = fillTemplate(pick(t.titles), vars);
+
+  var allOpenings = t.openings.slice();
+  var allDevelopments = t.developments.slice();
+  var allClimaxes = t.climaxes.slice();
+  var allEndings = t.endings.slice();
+
+  var devCount = length === "short" ? 2 : length === "medium" ? 3 : 5;
+  var climCount = length === "short" ? 1 : length === "medium" ? 2 : 3;
+  var endCount = length === "short" ? 1 : length === "long" ? 2 : 1;
+
+  // 1. Profile intro paragraphs
+  var profileParas = genProfileParagraphs(name, vars);
+  profileParas.forEach(function(p) { parts.push(fillTemplate(p, vars)); });
+
+  // 2. Opening from templates
+  var opening = fillTemplate(pick(allOpenings), vars);
+  parts.push(opening);
+
+  // 3. Hobby personal paragraph (after opening)
+  var hobbyPara = genHobbyParagraph(name, hobbies, vars);
+  if (hobbyPara) parts.push(hobbyPara);
+
+  // 4. Development paragraphs
+  var devs = shuffle(allDevelopments).slice(0, devCount);
+  var profileMidInserted = false;
+  devs.forEach(function(d, i) {
+    parts.push(fillTemplate(d, vars));
+    // Insert profile echo in the middle of developments
+    if (!profileMidInserted && i === Math.floor(devCount / 2) - 1 && vars.profile) {
+      var profileMidTemplates = [
+        name + "想起了那些塑造了自己的过往——" + vars.profile + "。这些经历如同一道道刻痕，让{heshe}在困境中依然坚定。",
+        vars.profile + "——这些过往赋予了" + name + "独特的视角和力量。此刻，它们在{heshe}心中激荡。",
+        "在" + name + "的内心深处，" + vars.profile + "。这些记忆是{heshe}最宝贵的财富，也是此刻最大的支撑。"
+      ];
+      parts.push(fillTemplate(pick(profileMidTemplates), vars));
+      profileMidInserted = true;
+    }
+  });
+
+  // 5. Climax paragraphs
+  var climaxes = shuffle(allClimaxes).slice(0, climCount);
+  climaxes.forEach(function(c) { parts.push(fillTemplate(c, vars)); });
+
+  // 6. Ending paragraphs - add a personal echo at the end
+  var endings = shuffle(allEndings).slice(0, endCount);
+  endings.forEach(function(e) { parts.push(fillTemplate(e, vars)); });
+
+  // 7. Personal echo paragraph at the very end
+  var echoTemplates = [
+    "回望这一切，{name}知道，正是那份对{hobby_names}的热爱、那{personality_name}的性格，让{heshe}成为了今天这个独一无二的自己。故事或许会结束，但{name}的脚步不会停下——因为最好的故事，永远是下一个。",
+    "这就是{name}的故事。一个{personality_name}的人，一个热爱{hobby_names}的灵魂，在命运的十字路口选择了属于自己的方向。无论未来如何，这份独特的印记将永远伴随着{heshe}。",
+    "{name}的故事暂告一段落，但{heshe}的人生还在继续。那份对{hobby_names}的执着，那种{personality_name}的态度，早已成为了{heshe}不可分割的一部分。明天，又是新的冒险。"
+  ];
+  var echo = fillTemplate(pick(echoTemplates), vars);
+  parts.push(echo);
+
+  var text = parts.join("\n\n");
+  return { title: title, text: text };
+}
+
+// ====== Typewriter Effect ======
+var typingTimer = null;
+var isTyping = false;
+
+function typeWriter(el, html, speed, cb) {
+  if (typingTimer) clearTimeout(typingTimer);
+  isTyping = true;
+  // Parse html into segments: tags and characters
+  var segments = [];
+  var i = 0;
+  while (i < html.length) {
+    if (html[i] === "<") {
+      var j = html.indexOf(">", i);
+      if (j >= 0) {
+        segments.push({ type: "tag", content: html.substring(i, j + 1) });
+        i = j + 1;
+      } else {
+        segments.push({ type: "char", content: html[i] });
+        i++;
+      }
+    } else {
+      segments.push({ type: "char", content: html[i] });
+      i++;
+    }
+  }
+
+  var idx = 0;
+  var output = "";
+  el.innerHTML = "";
+  var cursor = document.createElement("span");
+  cursor.className = "typing-cursor";
+
+  function step() {
+    if (idx >= segments.length) {
+      el.innerHTML = output;
+      isTyping = false;
+      if (cb) cb();
+      return;
+    }
+    var seg = segments[idx];
+    if (seg.type === "tag") {
+      output += seg.content;
+      idx++;
+      step();
+    } else {
+      output += seg.content;
+      idx++;
+      el.innerHTML = output;
+      el.appendChild(cursor);
+      typingTimer = setTimeout(step, speed);
+    }
+  }
+  step();
+}
+
+// ====== Generate Story (UI) ======
+var storyHistory = [];
+
+function generateStory() {
+  if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+  isTyping = false;
+
+  var name = document.getElementById("userName").value.trim() || "\u65C5\u4EBA";
+  var age = document.getElementById("userAge").value || "25";
+  var personality = document.getElementById("userPersonality").value;
+  var type = document.getElementById("storyType").value;
+  var length = document.getElementById("storyLength").value;
+
+  var result = generateStoryText(name, age, personality, selectedHobbies.slice(), type, length);
+  var title = result.title;
+  var text = result.text;
+
+  // Highlight name
+  var safeName = eH(name);
+  var highlighted = text.replace(new RegExp(eH(name), "g"), '<span class="highlight">' + safeName + "</span>");
+
+  var area = document.getElementById("storyArea");
+  var titleEl = document.getElementById("storyTitle");
+  var metaEl = document.getElementById("storyMeta");
+  var contentEl = document.getElementById("storyContent");
+  var statsEl = document.getElementById("storyStats");
+
+  area.classList.add("visible");
+  titleEl.textContent = title;
+
+  var typeNames = { adventure: "\u5192\u9669\u4E4B\u65C5", fantasy: "\u5947\u5E7B\u53F2\u8BD7", scifi: "\u79D1\u5E7B\u672A\u6765", mystery: "\u60AC\u7591\u63A8\u7406", romance: "\u6D6A\u6F2B\u60C5\u7F18", comedy: "\u6B22\u4E50\u559C\u5267" };
+  var lenNames = { short: "\u77ED\u7BC7", medium: "\u4E2D\u7BC7", long: "\u957F\u7BC7" };
+  metaEl.textContent = typeNames[type] + " \u00B7 " + lenNames[length] + " \u00B7 " + name;
+
+  var charCount = text.length;
+  statsEl.innerHTML = '<div class="stat-item"><div class="num">' + charCount + '</div><div class="lbl">\u5B57\u6570</div></div>' +
+    '<div class="stat-item"><div class="num">' + storyHistory.length + '</div><div class="lbl">\u5DF2\u751F\u6210</div></div>';
+
+  typeWriter(contentEl, highlighted, 18, function() {
+    // Typing complete
+  });
+
+  // Save to history
+  storyHistory.unshift({ title: title, type: type, length: length, name: name, time: new Date().toLocaleString(), text: text });
+  if (storyHistory.length > 50) storyHistory.pop();
+  renderHistory();
+}
+
+// ====== Copy Story ======
+function copyStory() {
+  var el = document.getElementById("storyContent");
+  var text = el.innerText || el.textContent;
+  navigator.clipboard.writeText(text).then(function() {
+    var btn = event.target.closest(".btn");
+    var orig = btn.innerHTML;
+    btn.innerHTML = "\u2713 \u5DF2\u590D\u5236";
+    setTimeout(function() { btn.innerHTML = orig; }, 1500);
+  }).catch(function() {
+    // Fallback
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  });
+}
+
+// ====== Export PDF ======
+function exportPDF() {
+  var title = document.getElementById("storyTitle").textContent;
+  var content = document.getElementById("storyContent");
+  var meta = document.getElementById("storyMeta").textContent;
+
+  // Create a temporary element for PDF rendering
+  var pdfEl = document.createElement("div");
+  pdfEl.style.cssText = "padding:40px;font-family:'PingFang SC','Microsoft YaHei',sans-serif;color:#222;background:#fff;";
+  pdfEl.innerHTML = '<h1 style="text-align:center;font-size:24px;margin-bottom:8px;">' + eH(title) + '</h1>' +
+    '<p style="text-align:center;color:#888;font-size:13px;margin-bottom:24px;">' + eH(meta) + '</p>' +
+    '<div style="font-size:15px;line-height:2;white-space:pre-wrap;">' + eH(content.innerText) + '</div>' +
+    '<hr style="margin-top:30px;border-color:#ddd;">' +
+    '<p style="text-align:center;color:#aaa;font-size:11px;margin-top:10px;">\u7531\u300C\u6545\u4E8B\u953B\u9020\u574A\u300D\u751F\u6210</p>';
+
+  document.body.appendChild(pdfEl);
+
+  var opt = {
+    margin: [10, 10, 10, 10],
+    filename: title + ".pdf",
+    image: { type: "jpeg", quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+  };
+
+  html2pdf().set(opt).from(pdfEl).save().then(function() {
+    document.body.removeChild(pdfEl);
+  }).catch(function() {
+    document.body.removeChild(pdfEl);
+    alert("\u5BFC\u51FAPDF\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
+  });
+}
+
+// ====== Render History ======
+function renderHistory() {
+  var list = document.getElementById("historyList");
+  if (storyHistory.length === 0) {
+    list.innerHTML = '<div class="empty-history">\u8FD8\u6CA1\u6709\u751F\u6210\u8FC7\u6545\u4E8B\uFF0C\u5FEB\u6765\u8BD5\u8BD5\u5427\uFF01</div>';
+    return;
+  }
+  var typeNames = { adventure: "\u5192\u9669", fantasy: "\u5947\u5E7B", scifi: "\u79D1\u5E7B", mystery: "\u60AC\u7591", romance: "\u6D6A\u6F2B", comedy: "\u559C\u5267" };
+  var html = "";
+  storyHistory.forEach(function(h, i) {
+    html += '<div class="history-item" onclick="loadHistory(' + i + ')">' +
+      '<div class="h-title">' + eH(h.title) + '</div>' +
+      '<div class="h-info">' + (typeNames[h.type] || h.type) + ' \u00B7 ' + h.name + ' \u00B7 ' + h.time + '</div>' +
+      '</div>';
+  });
+  list.innerHTML = html;
+}
+
+function loadHistory(idx) {
+  var h = storyHistory[idx];
+  if (!h) return;
+  var area = document.getElementById("storyArea");
+  var titleEl = document.getElementById("storyTitle");
+  var metaEl = document.getElementById("storyMeta");
+  var contentEl = document.getElementById("storyContent");
+
+  area.classList.add("visible");
+  titleEl.textContent = h.title;
+  metaEl.textContent = h.type + " \u00B7 " + h.name + " \u00B7 " + h.time;
+
+  var safeName = eH(h.name);
+  var highlighted = h.text.replace(new RegExp(eH(h.name), "g"), '<span class="highlight">' + safeName + "</span>");
+  contentEl.innerHTML = highlighted;
+}
+
+// ====== Random Config ======
+function randomConfig() {
+  var names = ["\u661F\u8FB0","\u6653\u96E8","\u5B50\u8F69","\u5982\u610F","\u4E00\u822C","\u82E5\u6625","\u5929\u7A7A","\u5C0F\u8747","\u963F\u798F","\u5927\u536B"];
+  document.getElementById("userName").value = pick(names);
+  document.getElementById("userAge").value = Math.floor(Math.random() * 40 + 18);
+
+  var personalityKeys = ["brave","wise","cheerful","gentle","rebellious","curious"];
+  var selPersonality = pick(personalityKeys);
+  document.getElementById("userPersonality").value = selPersonality;
+
+  document.getElementById("storyType").selectedIndex = Math.floor(Math.random() * 6);
+  document.getElementById("storyLength").selectedIndex = Math.floor(Math.random() * 3);
+
+  selectedHobbies = [];
+  var count = Math.floor(Math.random() * 3) + 1;
+  selectedHobbies = shuffle(HOBBIES.slice()).slice(0, count);
+  refreshHobbyTags();
+}
+
+// ====== Clear History ======
+function clearHistory() {
+  if (storyHistory.length === 0) return;
+  if (!confirm("确定要清空所有历史记录吗？")) return;
+  storyHistory = [];
+  renderHistory();
+}
+
+// ====== Particles ======
+function initParticles() {
+  var c = document.getElementById("particles");
+  var colors = ["#ff6e6c", "#7f5af0", "#ffc857", "#2cb674"];
+  for (var i = 0; i < 30; i++) {
+    var p = document.createElement("div");
+    p.className = "particle";
+    var size = Math.random() * 6 + 2;
+    p.style.cssText = "width:" + size + "px;height:" + size + "px;left:" + (Math.random() * 100) + "%;background:" + pick(colors) + ";animation-duration:" + (Math.random() * 15 + 10) + "s;animation-delay:" + (Math.random() * 10) + "s;";
+    c.appendChild(p);
+  }
+}
+initParticles();
+</script>
+</body>
+</html>
